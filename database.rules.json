@@ -1,0 +1,10 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "up": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email.matches(/.*@jbbend\\.com$/)",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email.matches(/.*@jbbend\\.com$/)"
+    }
+  }
+}

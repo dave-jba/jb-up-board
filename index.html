@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JB Up Board</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap" id="signin" hidden>
+  <div class="panel signin">
+    <h1>JB Sales Up Board</h1>
+    <p class="note" id="signinMsg">Enter your Johnson Brothers email. We'll send a sign-in link to your inbox; open it on this computer.</p>
+    <input id="email" type="email" placeholder="you@jbbend.com" autocomplete="email">
+    <button class="primary" id="sendLink">Email me a sign-in link</button>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <div class="top">
+    <div>
+      <h1>JB Sales Up Board</h1>
+      <p class="note" id="sub"></p>
+    </div>
+    <div class="as">
+      <span id="demoPick" hidden><label for="viewer"><b>You are</b></label> <select id="viewer"></select></span>
+      <span class="tag" id="who"></span>
+      <button id="stripBtn">Pop out my strip</button>
+      <button id="notifBtn">Turn on pop-ups</button>
+      <button id="signout" hidden>Sign out</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="heroes">
+        <div class="hero up"><div class="lab">Up now</div><div class="nm" id="heroUp">-</div><div id="heroUpSub"></div></div>
+        <div class="hero deck"><div class="lab">On deck</div><div class="nm" id="heroDeck">-</div><div id="heroDeckSub"></div></div>
+      </div>
+      <div id="alerts"></div>
+      <div class="cols">
+        <div class="col"><h2>The line</h2><div id="queue" class="col"></div></div>
+        <div class="col">
+          <h2>Down (with a customer or at lunch)</h2><div id="down" class="col"></div>
+          <h2 style="margin-top:8px">Not here yet</h2><div id="notin" class="col"></div>
+          <h2 style="margin-top:8px">Out today, and who covers</h2><div id="out" class="col"></div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="light red"></i> Up: no phone calls</span>
+        <span><i class="light yellow"></i> On deck: phones only if the floor is slow</span>
+        <span><i class="light green"></i> Answer the phones</span>
+        <span><i class="light"></i> Not on phones</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>My status</h2>
+      <div class="strip" id="strip"></div>
+      <div id="myActs" class="acts"></div>
+      <div class="banner" id="tips"></div>
+      <h2 style="margin-top:6px">Today's numbers</h2>
+      <div style="overflow-x:auto"><table class="stats"><thead><tr><th>Salesperson</th><th>Ups</th><th>Short</th><th>With customers</th><th>Avg per up</th><th>Lunch</th><th>Tied up</th></tr></thead><tbody id="stats"></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="panel" id="logPanel" hidden>
+    <h2>Move log (every move, who made it, when)</h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="private/roster.local.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
