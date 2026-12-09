@@ -3,8 +3,8 @@
     ".read": false,
     ".write": false,
     "up": {
-      ".read": "auth != null && auth.token.email_verified == true && auth.token.email.matches(/.*@jbbend\\.com$/)",
-      ".write": "auth != null && auth.token.email_verified == true && auth.token.email.matches(/.*@jbbend\\.com$/)"
+      ".read": "auth != null && auth.token.firebase.sign_in_provider == 'microsoft.com' && auth.token.email.matches(/.*@jbbend\\.com$/i)",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider == 'microsoft.com' && auth.token.email.matches(/.*@jbbend\\.com$/i)"
     }
   }
 }

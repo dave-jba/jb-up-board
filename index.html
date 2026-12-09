@@ -8,15 +8,15 @@
 <meta name="theme-color" content="#1f3a5f">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <div class="wrap" id="signin" hidden>
   <div class="panel signin">
     <h1>JB Sales Up Board</h1>
-    <p class="note" id="signinMsg">Enter your Johnson Brothers email. We'll send a sign-in link to your inbox; open it on this computer.</p>
-    <input id="email" type="email" placeholder="you@jbbend.com" autocomplete="email">
-    <button class="primary" id="sendLink">Email me a sign-in link</button>
+    <p class="note" id="signinMsg">Sign in with your Johnson Brothers Microsoft account (the same one you use for Outlook and Teams).</p>
+    <input id="email" type="hidden">
+    <button class="primary" id="sendLink">Sign in with Microsoft</button>
     <div id="rosterBox" hidden style="display:flex;flex-direction:column;gap:8px"><textarea id="rosterText" rows="8" style="font:12px monospace;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)" placeholder="Paste the roster here"></textarea><button class="primary" id="loadRoster">Load roster</button></div>
   </div>
 </div>
@@ -75,11 +75,11 @@
   </div>
 </div>
 
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script src="private/roster.local.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

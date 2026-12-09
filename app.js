@@ -239,17 +239,12 @@ if (!LIVE) {
   start(P[sel.value]);
 } else {
   store = fbStore();
-  const auth = firebase.auth(), here = location.origin + location.pathname;
+  const auth = firebase.auth();
   $('sub').textContent = 'Live board. Every move is logged with who made it.';
-  if (auth.isSignInWithEmailLink(location.href)) {
-    let em = ''; try { em = localStorage.getItem('upb-email') || ''; } catch (e) {}
-    if (!em) em = (window.prompt && window.prompt('Confirm your Johnson Brothers email')) || '';
-    auth.signInWithEmailLink(em, location.href).then(() => history.replaceState({}, '', here)).catch(err => { $('signin').hidden = false; $('signinMsg').textContent = 'That link did not work (' + err.code + '). Ask for a new one.'; });
-  }
   auth.onAuthStateChanged(u => {
     if (!u) { $('app').hidden = true; $('signin').hidden = false; return; }
     const em = (u.email || '').toLowerCase();
-    if (!em.endsWith('@' + CFG.emailDomain)) { auth.signOut(); $('signinMsg').textContent = 'Use your @' + CFG.emailDomain + ' email.'; return; }
+    if (!em.endsWith('@' + CFG.emailDomain)) { auth.signOut(); $('signin').hidden = false; $('signinMsg').textContent = 'That account (' + (em || 'no email') + ') is not a @' + CFG.emailDomain + ' address. Sign in with your Johnson Brothers work account.'; return; }
     $('signout').hidden = false;
     firebase.database().ref('up/config/people').once('value').then(s => {
       const v = s.val(); setPeople(Array.isArray(v) ? v.filter(Boolean) : Object.values(v || {}));
@@ -264,9 +259,13 @@ if (!LIVE) {
     }).catch(err => { $('signin').hidden = false; $('signinMsg').textContent = 'Signed in, but this account cannot read the board (' + err.code + ').'; });
   });
   $('sendLink').addEventListener('click', () => {
-    const em = $('email').value.trim().toLowerCase();
-    if (!em.endsWith('@' + CFG.emailDomain)) { $('signinMsg').textContent = 'Use your @' + CFG.emailDomain + ' email.'; return; }
-    auth.sendSignInLinkToEmail(em, { url: here, handleCodeInApp: true }).then(() => { try { localStorage.setItem('upb-email', em); } catch (e) {} $('signinMsg').textContent = 'Sent. Open the email from the Up Board on this computer and click the link. Check Junk if it is not in your inbox.'; }).catch(err => { $('signinMsg').textContent = 'Could not send the link (' + err.code + ').'; });
+    const prov = new firebase.auth.OAuthProvider('microsoft.com');
+    prov.setCustomParameters({ tenant: CFG.msTenant || CFG.emailDomain, prompt: 'select_account' });
+    $('signinMsg').textContent = 'A Microsoft sign-in window is opening...';
+    auth.signInWithPopup(prov).catch(err => {
+      if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(prov);
+      $('signinMsg').textContent = 'Sign-in did not finish (' + err.code + '). Try again.';
+    });
   });
   $('signout').addEventListener('click', () => auth.signOut());
 }
