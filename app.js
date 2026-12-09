@@ -253,7 +253,13 @@ if (!LIVE) {
     $('signout').hidden = false;
     firebase.database().ref('up/config/people').once('value').then(s => {
       const v = s.val(); setPeople(Array.isArray(v) ? v.filter(Boolean) : Object.values(v || {}));
-      if (!PEOPLE.length) { $('signin').hidden = false; $('signinMsg').textContent = 'Signed in, but the roster has not been loaded into the database yet.'; return; }
+      if (!PEOPLE.length) {
+        $('signin').hidden = false; $('email').hidden = true; $('sendLink').hidden = true; $('rosterBox').hidden = false;
+        $('signinMsg').textContent = 'Signed in as ' + em + '. One-time setup: paste the roster file contents below and press Load roster.';
+        $('loadRoster').onclick = () => { try { const j = JSON.parse($('rosterText').value); const list = Array.isArray(j) ? j : j.people; if (!Array.isArray(list) || !list.length || !list[0].id) throw new Error('no people found');
+          firebase.database().ref('up/config/people').set(list).then(() => location.reload()).catch(e => { $('signinMsg').textContent = 'Could not save the roster (' + e.code + ').'; }); } catch (e) { $('signinMsg').textContent = 'That did not read as the roster file: ' + e.message; } };
+        return;
+      }
       start(PEOPLE.find(p => p.email === em) || { id: em.replace(/[.#$\[\]@]/g, '_'), name: em.split('@')[0], floor: false });
     }).catch(err => { $('signin').hidden = false; $('signinMsg').textContent = 'Signed in, but this account cannot read the board (' + err.code + ').'; });
   });
