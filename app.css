@@ -76,3 +76,7 @@ button.small{padding:3px 8px;font-size:12px;font-weight:600}
 .signin input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .banner{background:var(--chip);border-radius:9px;padding:8px 10px;font-size:13px}
 .mini{font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+
+[hidden]{display:none!important}
+html,body{margin:0}
+img{max-width:100%}
