@@ -111,13 +111,17 @@ function act(a, id, arg) {
 }
 
 /* ---------- Teams message to the phone (off until a workflow address is set) ---------- */
+function sendTeams(email, title, text) {
+  if (!CFG.teamsWebhook || !email) return Promise.resolve('off');
+  const link = location.origin + location.pathname;
+  const body = JSON.stringify({ email, title, text, html: '<b>' + title + '</b><br>' + text + '<br><a href="' + link + '">Open the Up Board</a>' });
+  // no-cors: the browser is not allowed to read the reply, but the request is delivered
+  return fetch(CFG.teamsWebhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body }).then(() => 'sent').catch(e => 'failed: ' + e.message);
+}
 function teams(before, after) {
-  if (!CFG.teamsWebhook) return;
   [['You are UP', 'Greet the next customer who walks in. No phone calls.'], ['You are ON DECK', 'Be ready. If the up person is tied up, the next customer is yours.']].forEach((m, i) => {
-    const id = after[i]; if (!id || id === before[i] || !P[id] || !P[id].email) return;
-    const body = JSON.stringify({ email: P[id].email, title: m[0], text: m[1], link: location.origin + location.pathname });
-    fetch(CFG.teamsWebhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
-      .catch(() => fetch(CFG.teamsWebhook, { method: 'POST', mode: 'no-cors', body }).catch(() => {}));
+    const id = after[i]; if (!id || id === before[i] || !P[id]) return;
+    sendTeams(P[id].email, m[0], m[1]);
   });
 }
 
@@ -222,6 +226,12 @@ function start(person) {
   store.onBoard(b => { B = b; render(); });
   store.onStats(s => { STATS = s; render(); });
   store.onLog(l => { LOG = l; render(); });
+  if (LIVE) {
+    firebase.database().ref('up/config/teamsWebhook').on('value', v => { CFG.teamsWebhook = v.val() || ''; $('twState').textContent = CFG.teamsWebhook ? 'Teams messages are ON.' : 'Teams messages are off (no address saved).'; });
+    $('mgrBox').hidden = !me.mgr;
+    $('twSave').onclick = () => { const u = $('twUrl').value.trim(); if (u && !/^https:\/\//.test(u)) { $('twState').textContent = 'That does not look like a web address.'; return; } firebase.database().ref('up/config/teamsWebhook').set(u || null).then(() => { $('twUrl').value = ''; }); };
+    $('twTest').onclick = () => sendTeams(me.email, 'Test from the Up Board', 'If you can read this in Teams, phone messages work.').then(r => { $('twState').textContent = 'Test ' + r + '. Check Teams.'; });
+  }
   setInterval(render, 30000);
 }
 document.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a, b.dataset.id); });
