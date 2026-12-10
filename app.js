@@ -207,9 +207,10 @@ function render() {
 async function popStrip() {
   if (!('documentPictureInPicture' in window)) { $('tips').textContent = 'This browser cannot float the strip. Use Microsoft Edge or Google Chrome on a computer.'; return; }
   try {
-    const w = await documentPictureInPicture.requestWindow({ width: 320, height: 110 });
+    const w = await documentPictureInPicture.requestWindow({ width: 340, height: 130 });
     const st = w.document.createElement('link'); st.rel = 'stylesheet'; st.href = new URL('app.css', location.href).href; w.document.head.appendChild(st);
-    w.document.body.innerHTML = '<div class="strip" id="s" style="margin:8px;border:0"></div>'; pip = w;
+    w.document.title = 'Up Board'; w.document.body.style.cssText = 'margin:0;overflow:hidden';
+    w.document.body.innerHTML = '<div class="strip" id="s" style="margin:0;border:0;border-radius:0;min-height:100vh;box-sizing:border-box;align-content:center"></div>'; pip = w;
     w.addEventListener('pagehide', () => { pip = null; }); render();
   } catch (e) { $('tips').textContent = 'The strip could not open: ' + e.message; }
 }
