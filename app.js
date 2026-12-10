@@ -224,6 +224,45 @@ async function popStrip() {
   } catch (e) { $('tips').textContent = 'The strip could not open: ' + e.message; }
 }
 
+/* ---------- roster (managers) ---------- */
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function rosterForm(sel) {
+  const pick = $('rPick'); if (!pick) return;
+  pick.innerHTML = '<option value="">New person...</option>' + PEOPLE.map(p => `<option value="${p.id}">${p.name}${p.floor === false ? ' (not on the floor)' : ''}</option>`).join('');
+  pick.value = P[sel] ? sel : '';
+  const p = P[pick.value] || { floor: true, shift: '8:30', off: [] };
+  $('rName').value = p.name || ''; $('rEmail').value = p.email || ''; $('rShift').value = p.shift || '8:30';
+  $('rOff').innerHTML = '<option value="">No regular day off</option>' + DAYS.map(d => `<option ${(p.off || [])[0] === d ? 'selected' : ''}>${d}</option>`).join('');
+  $('rMgr').checked = !!p.mgr; $('rFloor').checked = p.floor !== false; $('rLeave').value = p.leaveUntil || '';
+  $('rCover').innerHTML = '<option value="">Cover while on leave: decide daily</option>' + FLOOR.filter(x => x.id !== p.id).map(x => `<option value="${x.id}" ${p.cover === x.id ? 'selected' : ''}>Cover while on leave: ${x.name}</option>`).join('');
+  $('rRemove').hidden = !p.id || p.id === me.id; $('rMsg').textContent = '';
+}
+function rosterSave() {
+  const id0 = $('rPick').value, name = $('rName').value.trim(), email = $('rEmail').value.trim().toLowerCase();
+  if (!name) { $('rMsg').textContent = 'Enter a name.'; return; }
+  if (!email.endsWith('@' + CFG.emailDomain)) { $('rMsg').textContent = 'The email must be a @' + CFG.emailDomain + ' address.'; return; }
+  if (PEOPLE.some(p => p.email === email && p.id !== id0)) { $('rMsg').textContent = 'That email is already on the roster.'; return; }
+  let id = id0; if (!id) { const base = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'person'; id = base; let n = 2; while (P[id]) id = base + (n++); }
+  const floor = $('rFloor').checked, rec = { id, name, email };
+  if ($('rMgr').checked) rec.mgr = true;
+  if (!floor) rec.floor = false; else { rec.shift = $('rShift').value; rec.off = $('rOff').value ? [$('rOff').value] : []; if ($('rLeave').value) { rec.leaveUntil = $('rLeave').value; if ($('rCover').value) rec.cover = $('rCover').value; } }
+  if (id0 === me.id && !rec.mgr) { $('rMsg').textContent = 'You cannot remove your own manager rights.'; return; }
+  const list = id0 ? PEOPLE.map(p => p.id === id0 ? rec : p) : PEOPLE.concat([rec]);
+  firebase.database().ref('up/config/people').set(list).then(() => {
+    store.log({ t: Date.now(), by: me.name, txt: 'Roster: ' + (id0 ? 'changed ' : 'added ') + name + (floor ? ' (shift ' + rec.shift + (rec.off.length ? ', off ' + rec.off[0] : '') + (rec.leaveUntil ? ', on leave until ' + rec.leaveUntil : '') + ')' : ' (not on the floor)') + (rec.mgr ? ', manager' : '') });
+    $('rMsg').textContent = 'Saved ' + name + '.'; setTimeout(() => rosterForm(id), 300);
+  }).catch(e => { $('rMsg').textContent = 'Could not save (' + e.code + ').'; });
+}
+function rosterRemove() {
+  const id = $('rPick').value, p = P[id]; if (!p || id === me.id) return;
+  if ($('rRemove').dataset.sure !== id) { $('rRemove').dataset.sure = id; $('rRemove').textContent = 'Press again to remove ' + p.name; return; }
+  $('rRemove').dataset.sure = ''; $('rRemove').textContent = 'Remove from roster';
+  store.tx(b => { b.queue = b.queue.filter(x => x !== id); delete b.tied[id]; delete b.down[id]; delete b.out[id]; delete b.ret[id]; Object.values(b.out).forEach(o => { if (o.cover === id) o.cover = ''; }); return b; }).then(() =>
+    firebase.database().ref('up/config/people').set(PEOPLE.filter(x => x.id !== id))).then(() => {
+      store.log({ t: Date.now(), by: me.name, txt: 'Roster: removed ' + p.name }); $('rMsg').textContent = 'Removed ' + p.name + '.';
+    }).catch(e => { $('rMsg').textContent = 'Could not remove (' + e.code + ').'; });
+}
+
 /* ---------- start ---------- */
 function start(person) {
   me = person; $('signin').hidden = true; $('app').hidden = false;
@@ -234,6 +273,14 @@ function start(person) {
   if (LIVE) {
     firebase.database().ref('up/config/teamsWebhook').on('value', v => { CFG.teamsWebhook = v.val() || ''; $('twState').textContent = CFG.teamsWebhook ? 'Teams messages are ON.' : 'Teams messages are off (no address saved).'; });
     $('mgrBox').hidden = !me.mgr;
+    firebase.database().ref('up/config/people').on('value', v => {
+      const x = v.val(), list = Array.isArray(x) ? x.filter(Boolean) : Object.values(x || {});
+      if (!list.length) return;
+      setPeople(list); const m = PEOPLE.find(p => p.email === me.email); if (m) { me = m; $('who').textContent = me.name + (me.mgr ? ' ★ manager' : ''); }
+      $('mgrBox').hidden = !me.mgr; rosterForm($('rPick').value); render();
+    });
+    $('rPick').onchange = () => rosterForm($('rPick').value);
+    $('rSave').onclick = rosterSave; $('rRemove').onclick = rosterRemove;
     $('twSave').onclick = () => { const u = $('twUrl').value.trim(); if (u && !/^https:\/\//.test(u)) { $('twState').textContent = 'That does not look like a web address.'; return; } firebase.database().ref('up/config/teamsWebhook').set(u || null).then(() => { $('twUrl').value = ''; }); };
     $('twTest').onclick = () => sendTeams(me.email, 'Test from the Up Board', 'If you can read this in Teams, phone messages work.').then(r => { $('twState').textContent = r === 'off' ? 'No address is saved yet: paste it above and press Save first.' : 'Test ' + r + '. Check Teams.'; });
   }

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1f3a5f">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
 <div class="wrap" id="signin" hidden>
@@ -70,6 +70,22 @@
           <input id="twUrl" type="password" autocomplete="off" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)">
           <div class="acts"><button class="small primary" id="twSave">Save</button><button class="small" id="twTest">Send me a test message</button></div>
           <div class="note" id="twState"></div>
+          <h2 style="margin-top:10px">Roster</h2>
+          <select id="rPick" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0" aria-label="Person to edit"></select>
+          <input id="rName" placeholder="Name shown on the board" aria-label="Name" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0">
+          <input id="rEmail" type="email" placeholder="work email (@jbbend.com)" aria-label="Work email" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0">
+          <div class="acts">
+            <label class="note"><input type="checkbox" id="rFloor"> Works the floor (takes ups)</label>
+            <label class="note"><input type="checkbox" id="rMgr"> Manager</label>
+          </div>
+          <div class="acts">
+            <select id="rShift" aria-label="Shift" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0"><option value="8:30">Shift starts 8:30</option><option value="9:30">Shift starts 9:30</option></select>
+            <select id="rOff" aria-label="Regular day off" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0"></select>
+          </div>
+          <label class="note" for="rLeave">On leave until (leave blank if not on leave)</label>
+          <div class="acts"><input id="rLeave" type="date" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0"><select id="rCover" aria-label="Cover while on leave" style="font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0"></select></div>
+          <div class="acts"><button class="small primary" id="rSave">Save person</button><button class="small" id="rRemove">Remove from roster</button></div>
+          <div class="note" id="rMsg"></div>
         </div></details>
       <h2 style="margin-top:6px">Today's numbers</h2>
       <div style="overflow-x:auto"><table class="stats"><thead><tr><th>Salesperson</th><th>Ups</th><th>Short</th><th>With customers</th><th>Avg per up</th><th>Lunch</th><th>Tied up</th></tr></thead><tbody id="stats"></tbody></table></div>
@@ -82,11 +98,11 @@
   </div>
 </div>
 
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="private/roster.local.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
