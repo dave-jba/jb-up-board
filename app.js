@@ -115,8 +115,13 @@ function sendTeams(email, title, text) {
   if (!CFG.teamsWebhook || !email) return Promise.resolve('off');
   const link = location.origin + location.pathname;
   const body = JSON.stringify({ email, title, text, html: '<b>' + title + '</b><br>' + text + '<br><a href="' + link + '">Open the Up Board</a>' });
-  // no-cors: the browser is not allowed to read the reply, but the request is delivered
-  return fetch(CFG.teamsWebhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body }).then(() => 'sent').catch(e => 'failed: ' + e.message);
+  // First a normal JSON request (the reply can be read). If the browser blocks that, fall back to a
+  // plain-text request whose reply cannot be read but which is still delivered.
+  return fetch(CFG.teamsWebhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+    .then(r => 'sent as JSON, Teams workflow answered ' + r.status)
+    .catch(() => fetch(CFG.teamsWebhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body })
+      .then(() => 'sent as plain text (the browser blocked the JSON form; reply not readable)')
+      .catch(e => 'could not be sent: ' + e.message));
 }
 function teams(before, after) {
   [['You are UP', 'Greet the next customer who walks in. No phone calls.'], ['You are ON DECK', 'Be ready. If the up person is tied up, the next customer is yours.']].forEach((m, i) => {
@@ -230,7 +235,7 @@ function start(person) {
     firebase.database().ref('up/config/teamsWebhook').on('value', v => { CFG.teamsWebhook = v.val() || ''; $('twState').textContent = CFG.teamsWebhook ? 'Teams messages are ON.' : 'Teams messages are off (no address saved).'; });
     $('mgrBox').hidden = !me.mgr;
     $('twSave').onclick = () => { const u = $('twUrl').value.trim(); if (u && !/^https:\/\//.test(u)) { $('twState').textContent = 'That does not look like a web address.'; return; } firebase.database().ref('up/config/teamsWebhook').set(u || null).then(() => { $('twUrl').value = ''; }); };
-    $('twTest').onclick = () => sendTeams(me.email, 'Test from the Up Board', 'If you can read this in Teams, phone messages work.').then(r => { $('twState').textContent = 'Test ' + r + '. Check Teams.'; });
+    $('twTest').onclick = () => sendTeams(me.email, 'Test from the Up Board', 'If you can read this in Teams, phone messages work.').then(r => { $('twState').textContent = r === 'off' ? 'No address is saved yet: paste it above and press Save first.' : 'Test ' + r + '. Check Teams.'; });
   }
   setInterval(render, 30000);
 }
