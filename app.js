@@ -12,7 +12,7 @@ const hhmm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: 
 const minsSince = t => Math.max(1, Math.round((Date.now() - t) / 60000));
 const nm = id => (P[id] ? P[id].name : id);
 
-let B = null, STATS = {}, LOG = [], me = null, store = null, pip = null, lastPos = null;
+let B = null, STATS = {}, DAYS_ALL = {}, LOG = [], me = null, store = null, pip = null, lastPos = null;
 
 /* ---------- the board record ---------- */
 function seedOut() {
@@ -41,7 +41,8 @@ function fbStore() {
     log: e => db.ref('up/log/' + today()).push(e),
     onLog: cb => db.ref('up/log/' + today()).limitToLast(300).on('value', s => cb(Object.values(s.val() || {}))),
     stat: (id, f, n) => db.ref(`up/stats/${today()}/${id}/${f}`).transaction(v => (v || 0) + n),
-    onStats: cb => db.ref('up/stats/' + today()).on('value', s => cb(s.val() || {}))
+    onStats: cb => db.ref('up/stats/' + today()).on('value', s => cb(s.val() || {})),
+    onDays: cb => db.ref('up/stats').limitToLast(31).on('value', s => cb(s.val() || {}))
   };
 }
 function localStore() {
@@ -58,14 +59,15 @@ function localStore() {
     log: e => { const l = get(k('log'), []); l.push(e); set(k('log'), l); changed(); },
     onLog: cb => { const f = () => cb(get(k('log'), [])); subs.push(f); f(); },
     stat: (id, f, n) => { const s = get(k('stats'), {}); s[id] = s[id] || {}; s[id][f] = (s[id][f] || 0) + n; set(k('stats'), s); changed(); },
-    onStats: cb => { const f = () => cb(get(k('stats'), {})); subs.push(f); f(); }
+    onStats: cb => { const f = () => cb(get(k('stats'), {})); subs.push(f); f(); },
+    onDays: cb => { const f = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('upb-stats-')) o[key.slice(10)] = get(key, {}); } } catch (e) {} cb(o); }; subs.push(f); f(); }
   };
 }
 
 /* ---------- moves. Each returns the log line; fx collects numbers to add ---------- */
 const MOVES = {
   tapin(b, id) { if (b.queue.includes(id) || b.down[id]) return null; delete b.out[id]; b.queue.push(id); return nm(id) + ' tapped in (bottom of the line)'; },
-  took(b, id, by) { const slot = b.queue.indexOf(id) + 1; if (!slot) return null; b.queue.splice(slot - 1, 1); delete b.tied[id]; delete b.ret[id]; b.down[id] = { kind: 'customer', at: Date.now(), slot }; return nm(id) + ' took a customer' + (by !== id ? ' (marked by ' + nm(by) + ')' : ''); },
+  took(b, id, by, fx) { const slot = b.queue.indexOf(id) + 1; if (!slot) return null; fx.push([id, 'took', 1]); b.queue.splice(slot - 1, 1); delete b.tied[id]; delete b.ret[id]; b.down[id] = { kind: 'customer', at: Date.now(), slot }; return nm(id) + ' took a customer' + (by !== id ? ' (marked by ' + nm(by) + ')' : ''); },
   quick(b, id, by, fx) { const c = b.down[id]; if (!c || c.kind !== 'customer' || Date.now() - c.at > CFG.quickMinutes * 60000) return null; delete b.down[id]; const i = Math.min(c.slot - 1, b.queue.length); b.queue.splice(i, 0, id); fx.push([id, 'short', 1], [id, 'shortMin', minsSince(c.at)]); return nm(id) + ' is back in spot #' + (i + 1) + ' after a short customer (under ' + CFG.quickMinutes + ' minutes)'; },
   back(b, id, by, fx) {
     const d = b.down[id]; if (!d) return null; delete b.down[id];
@@ -77,15 +79,16 @@ const MOVES = {
     }
     const m = minsSince(d.at); b.queue.push(id);
     if (m > CFG.longCustomerMinutes) { fx.push([id, 'ups', 1], [id, 'longCount', 1], [id, 'longMin', m]); return nm(id) + ' is back up at the bottom of the line after ' + m + ' minutes (long: check this one)'; }
-    fx.push([id, 'ups', 1], [id, 'custMin', m]); return nm(id) + ' is back up at the bottom of the line';
+    fx.push([id, 'ups', 1], [id, 'custMin', m]); if (m < CFG.quickMinutes) fx.push([id, 'brief', 1]); return nm(id) + ' is back up at the bottom of the line';
   },
   tied(b, id) { if (!b.queue.includes(id) || b.tied[id]) return null; b.tied[id] = Date.now(); return nm(id) + ' is tied up for a moment and keeps the spot'; },
   free(b, id, by, fx) { if (!b.tied[id]) return null; fx.push([id, 'tiedMin', minsSince(b.tied[id])]); delete b.tied[id]; return nm(id) + ' is free again, back in the same spot'; },
   lunch(b, id) { const slot = b.queue.indexOf(id) + 1; if (!slot) return null; b.queue.splice(slot - 1, 1); delete b.tied[id]; delete b.ret[id]; b.down[id] = { kind: 'lunch', at: Date.now(), slot }; return nm(id) + ' went to lunch from spot #' + slot; },
   upone(b, id) { const i = b.queue.indexOf(id); if (i < 1) return null; [b.queue[i - 1], b.queue[i]] = [b.queue[i], b.queue[i - 1]]; return nm(id) + ' moved up one spot (to #' + i + ')'; },
   downone(b, id) { const i = b.queue.indexOf(id); if (i < 0 || i >= b.queue.length - 1) return null; [b.queue[i + 1], b.queue[i]] = [b.queue[i], b.queue[i + 1]]; return nm(id) + ' moved down one spot (to #' + (i + 2) + ')'; },
-  out(b, id, by) {
-    if (b.out[id]) return null; const late = new Date().getHours() >= CFG.noCoverFromHour;
+  out(b, id, by, fx) {
+    if (b.out[id]) return null; const dn = b.down[id]; if (dn && dn.kind === 'customer') fx.push([id, 'ups', 1], [id, 'custMin', minsSince(dn.at)]);
+    const late = new Date().getHours() >= CFG.noCoverFromHour;
     b.queue = b.queue.filter(x => x !== id); delete b.down[id]; delete b.tied[id]; delete b.ret[id];
     const c = late ? '' : (avail(b).find(x => x !== id) || '');
     b.out[id] = { cover: c, noCover: late, why: 'Marked by ' + nm(by) + ', ' + hhmm(Date.now()) };
@@ -156,6 +159,12 @@ function myPos(b) {
 const btn = (a, id, label, cls) => `<button class="small ${cls || ''}" data-a="${a}" data-id="${id}">${label}</button>`;
 function lightOf(b, id) { if (!b.queue.includes(id) || b.tied[id]) return ''; const i = avail(b).indexOf(id); return i === 0 ? 'red' : i === 1 ? 'yellow' : 'green'; }
 const fm = m => m ? (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min') : '-';
+/* Customers in the store: every "took a customer" is one customer. Short = marked short, or back up in under quickMinutes. */
+function dayTotals(s) {
+  let took = 0, done = 0, short = 0, min = 0;
+  Object.values(s || {}).forEach(x => { took += x.took || 0; done += (x.ups || 0) + (x.short || 0); short += (x.short || 0) + (x.brief || 0); min += (x.custMin || 0) + (x.shortMin || 0) + (x.longMin || 0); });
+  const total = Math.max(took, done); return { total, short: Math.min(short, total), longer: total - Math.min(short, total), min };
+}
 function render() {
   if (!B || !me) return;
   const b = B, a = avail(b), up = a[0], deck = a[1], isMgr = !!me.mgr, mine = id => id === me.id ? 'me' : '';
@@ -207,6 +216,14 @@ function render() {
   const rows = FLOOR.filter(pp => !b.out[pp.id] && (isMgr || pp.id === me.id));
   $('stats').innerHTML = rows.map(pp => { const x = STATS[pp.id] || {}, d = b.down[pp.id], nowTag = d ? ` <span class="tag">${d.kind === 'lunch' ? 'at lunch' : 'with one now'}</span>` : '';
     return `<tr><td>${pp.name}${nowTag}</td><td>${x.ups || 0}${x.longCount ? ' <span class="tag">' + x.longCount + ' long</span>' : ''}</td><td>${x.short || 0}</td><td>${fm((x.custMin || 0) + (x.shortMin || 0))}</td><td>${(x.ups || 0) - (x.longCount || 0) > 0 ? fm(Math.round((x.custMin || 0) / ((x.ups || 0) - (x.longCount || 0)))) : '-'}</td><td>${fm(x.lunchMin || 0)}</td><td>${fm(x.tiedMin || 0)}</td></tr>`; }).join('') || '<tr><td colspan="7">No numbers yet today.</td></tr>';
+  $('trafficBox').hidden = !isMgr;
+  if (isMgr) {
+    const days = Object.assign({}, DAYS_ALL); days[today()] = STATS;
+    const t = dayTotals(STATS), withNow = Object.values(b.down).filter(d => d.kind === 'customer').length;
+    $('trafficToday').innerHTML = `<b>${t.total}</b> customer${t.total === 1 ? '' : 's'} so far today: <b>${t.short}</b> short, <b>${t.longer}</b> longer${withNow ? ' (' + withNow + ' being helped now)' : ''}`;
+    $('traffic').innerHTML = Object.keys(days).sort().reverse().slice(0, 14).map(d => { const x = dayTotals(days[d]), wd = new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      return `<tr><td>${wd}${d === today() ? ' <span class="tag">today</span>' : ''}</td><td>${x.total}</td><td>${x.short}</td><td>${x.longer}</td><td>${fm(x.min)}</td></tr>`; }).join('');
+  }
   $('logPanel').hidden = !isMgr;
   $('log').innerHTML = LOG.slice().sort((x, y) => y.t - x.t).map(l => `<div><time>${hhmm(l.t)}</time><span><b>${l.by}:</b> ${l.txt}</span></div>`).join('');
   document.querySelectorAll('.light').forEach(e => { if (!e.firstChild) e.innerHTML = PHONE; });
@@ -270,6 +287,7 @@ function start(person) {
   store.onBoard(b => { B = b; render(); });
   store.onStats(s => { STATS = s; render(); });
   store.onLog(l => { LOG = l; render(); });
+  store.onDays(d => { DAYS_ALL = d; render(); });
   if (LIVE) {
     firebase.database().ref('up/config/teamsWebhook').on('value', v => { CFG.teamsWebhook = v.val() || ''; $('twState').textContent = CFG.teamsWebhook ? 'Teams messages are ON.' : 'Teams messages are off (no address saved).'; });
     $('mgrBox').hidden = !me.mgr;

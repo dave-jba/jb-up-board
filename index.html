@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1f3a5f">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 <div class="wrap" id="signin" hidden>
@@ -89,6 +89,12 @@
         </div></details>
       <h2 style="margin-top:6px">Today's numbers</h2>
       <div style="overflow-x:auto"><table class="stats"><thead><tr><th>Salesperson</th><th>Ups</th><th>Short</th><th>With customers</th><th>Avg per up</th><th>Lunch</th><th>Tied up</th></tr></thead><tbody id="stats"></tbody></table></div>
+      <div id="trafficBox" hidden>
+        <h2 style="margin-top:10px">Customers in the store</h2>
+        <p class="note" id="trafficToday" style="font-size:14px;color:var(--ink)"></p>
+        <div style="overflow-x:auto"><table class="stats"><thead><tr><th>Day</th><th>Customers</th><th>Short (under 10 min)</th><th>Longer</th><th>Time with customers</th></tr></thead><tbody id="traffic"></tbody></table></div>
+        <p class="note">One customer = one "took a customer" on the board. Short = marked "Short one", or back up in under 10 minutes.</p>
+      </div>
     </div>
   </div>
 
@@ -98,11 +104,11 @@
   </div>
 </div>
 
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script src="private/roster.local.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
